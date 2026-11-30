@@ -83,6 +83,21 @@ test("Normalisasi URL: mengalihkan URL umum gogogo.com (/id-id/coins) ke katalog
   );
 });
 
+test("Normalisasi URL: mengarahkan URL Codashop regional asing atau varian ke katalog resmi Indonesia per game", () => {
+  assert.strictEqual(
+    normalizeStoreUrl("https://www.codashop.com/en-ae/free-fire-garena-shells-voucher", { id: "free-fire" }).href,
+    "https://www.codashop.com/id-id/free-fire",
+  );
+  assert.strictEqual(
+    normalizeStoreUrl("https://www.codashop.com/en-my/mobile-legends", { id: "mobile-legends" }).href,
+    "https://www.codashop.com/id-id/mobile-legends",
+  );
+  assert.strictEqual(
+    normalizeStoreUrl("https://www.codashop.com/id-id/roblox-gift-cards", { id: "roblox" }).href,
+    "https://www.codashop.com/id-id/roblox-gift-cards",
+  );
+});
+
 test("Normalisasi URL: menyuntikkan parameter region pada Lootbar Free Fire", () => {
   const input = "https://lootbar.com/topup/free-fire";
   const normalized = normalizeStoreUrl(input, { id: "free-fire" });
@@ -271,6 +286,47 @@ test("Filter Artikel: menolak URL portal berita tanpa slash setelah read (/read5
   const decision = classifyTopUpCompetitorResult(result, { id: "free-fire", name: "Free Fire" });
   assert.strictEqual(decision.eligible, false);
   assert.strictEqual(decision.reason, "editorial_page");
+});
+
+test("Filter Locale Dinamis: menolak locale asing (/en-ae/, /ar-sa/) namun meloloskan locale Indonesia (/id-id/, /en-id/)", () => {
+  const ffConfig = { id: "free-fire", name: "Free Fire" };
+  const uaeResult = classifyTopUpCompetitorResult(
+    {
+      link: "https://www.codashop.com/en-ae/free-fire-garena-shells-voucher",
+      title: "Buy Free Fire Diamonds Codashop",
+    },
+    ffConfig,
+  );
+  assert.strictEqual(uaeResult.eligible, false);
+  assert.strictEqual(uaeResult.reason, "non_store_domain");
+
+  const saudiResult = classifyTopUpCompetitorResult(
+    {
+      link: "https://www.codashop.com/ar-sa/free-fire",
+      title: "Top Up Free Fire",
+    },
+    ffConfig,
+  );
+  assert.strictEqual(saudiResult.eligible, false);
+  assert.strictEqual(saudiResult.reason, "non_store_domain");
+
+  const indoResult = classifyTopUpCompetitorResult(
+    {
+      link: "https://www.codashop.com/id-id/free-fire",
+      title: "Top Up Free Fire Diamond Murah",
+    },
+    ffConfig,
+  );
+  assert.strictEqual(indoResult.eligible, true);
+
+  const enIdResult = classifyTopUpCompetitorResult(
+    {
+      link: "https://bangjeff.com/en-id/mobile-legends",
+      title: "Top Up Mobile Legends Diamonds",
+    },
+    { id: "mobile-legends", name: "Mobile Legends" },
+  );
+  assert.strictEqual(enIdResult.eligible, true);
 });
 
 test("Filter Domain: menolak domain translate.google.com sebagai non_store_domain", () => {

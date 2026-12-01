@@ -424,6 +424,40 @@ async function runAllTests() {
     assert.strictEqual(ranking.some((r) => r.isFallback), false);
   });
 
+  // 6. Cadangan organik (backupCandidates) untuk auto-backfill tanpa ekstra query Serper
+  await test("Auto-Backfill Candidates: menampung kelebihan toko organik ke backupCandidates tanpa melewati limit ranking", async () => {
+    const directMock = [
+      { position: 1, title: "Toko Satu - MLBB", link: "https://toko1.id/mlbb", snippet: "Top up diamond mlbb murah" },
+      { position: 2, title: "Toko Dua - MLBB", link: "https://toko2.id/mlbb", snippet: "Top up diamond mlbb murah" },
+      { position: 3, title: "Toko Tiga - MLBB", link: "https://toko3.id/mlbb", snippet: "Top up diamond mlbb murah" },
+      { position: 4, title: "Toko Empat - MLBB", link: "https://toko4.id/mlbb", snippet: "Top up diamond mlbb murah" },
+    ];
+    const selected = selectGoogleCompetitors(directMock, mockGameConfig, 3);
+    assert.strictEqual(selected.ranking.length, 3);
+    assert.strictEqual(selected.backupCandidates.length, 2);
+    assert.strictEqual(selected.backupCandidates[0].store, "toko3.id");
+    assert.strictEqual(selected.backupCandidates[0].isBackfill, true);
+    assert.strictEqual(selected.backupCandidates[1].store, "toko4.id");
+
+    let fetchCallCount = 0;
+    const mockFetch = async () => {
+      fetchCallCount += 1;
+      return {
+        ok: true,
+        json: async () => ({
+          organic: directMock,
+        }),
+      };
+    };
+
+    const searched = await searchGoogle("fake-api-key", mockGameConfig, 3, mockFetch);
+    assert.strictEqual(fetchCallCount, 1);
+    assert.strictEqual(searched.ranking.length, 3);
+    assert.strictEqual(searched.backupCandidates.length, 2);
+    assert.strictEqual(searched.backupCandidates[0].store, "toko3.id");
+    assert.strictEqual(searched.backupCandidates[1].store, "toko4.id");
+  });
+
   console.log("--------------------------------------------------");
   console.log(`HASIL: ${testsPassed} Lolos, ${testsFailed} Gagal`);
   console.log("--------------------------------------------------");

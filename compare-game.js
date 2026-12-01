@@ -434,7 +434,7 @@ function printRankingTable(ranking) {
 
 async function processGame(apiKey, gameConfig, options) {
   console.log(`\n===== Scrape ${gameConfig.name} =====`);
-  const { ranking, rankingAudit } = await searchGoogle(
+  const { ranking, backupCandidates = [], rankingAudit } = await searchGoogle(
     apiKey,
     gameConfig,
     options.limit,
@@ -494,6 +494,40 @@ async function processGame(apiKey, gameConfig, options) {
     }
   }
 
+  // Auto-backfill: jika ada kompetitor utama yang gagal, isi slot kosong dari cadangan organik Serper
+  const allRankedStores = [...ranking];
+  const triedStores = new Set(ranking.map((r) => r.store));
+  if (competitors.length < options.limit && failedCompetitors.length > 0 && backupCandidates.length > 0) {
+    for (const candidate of backupCandidates) {
+      if (competitors.length >= options.limit) break;
+      if (!candidate?.store || triedStores.has(candidate.store)) continue;
+      triedStores.add(candidate.store);
+
+      const backfillStore = {
+        ...candidate,
+        position: allRankedStores.length + 1,
+        isBackfill: true,
+      };
+      console.log(
+        `\n[Auto-Backfill] Slot kompetitor ${gameConfig.name} (${competitors.length}/${options.limit}). Mencoba cadangan organik: ${backfillStore.store} (Google Rank #${backfillStore.organicPosition ?? "-"})...`,
+      );
+      allRankedStores.push(backfillStore);
+      const res = await collectStore(backfillStore, gameConfig, options);
+      if (res.success) {
+        competitors.push(res.store);
+      } else {
+        failedCompetitors.push({
+          position: backfillStore.position,
+          organicPosition: backfillStore.organicPosition ?? null,
+          name: backfillStore.store,
+          url: backfillStore.link,
+          error: cleanErrorMessage(res.error?.message || res.error),
+          usedProxy: Boolean(res.error?.usedProxy),
+        });
+      }
+    }
+  }
+
   if (!mainStores.length) throw new Error(`Semua situs utama ${gameConfig.name} gagal.`);
   if (!competitors.length) throw new Error(`Semua kompetitor ${gameConfig.name} gagal.`);
 
@@ -501,7 +535,7 @@ async function processGame(apiKey, gameConfig, options) {
   const successfulCompetitorNames = new Set(
     competitors.map((toko) => toko.name || toko.store),
   );
-  const activeRanking = ranking.filter((tokoRank) =>
+  const activeRanking = allRankedStores.filter((tokoRank) =>
     successfulCompetitorNames.has(tokoRank.store || tokoRank.name),
   );
 

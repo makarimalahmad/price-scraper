@@ -503,7 +503,9 @@ async function scrape(url, selector, headed, options = {}) {
 
     // Jika toko tidak memiliki ekstraktor khusus atau datanya kosong, gunakan ekstraktor umum
     if (!rows || rows.length === 0) {
-      rows = await extractGenericRows(page, url, selector);
+      rows = await extractGenericRows(page, url, selector, {
+        gameId: options.gameId,
+      });
     }
     if (!rows) {
       rows = [];
@@ -520,13 +522,14 @@ async function scrape(url, selector, headed, options = {}) {
       throw new Error("Data harga tidak ditemukan pada halaman ini.");
     }
 
+    const resolvedSourceUrl = /^https?:\/\//i.test(page.url()) ? page.url() : url.href;
     const finalRows = [];
     let nomorUrut = 1;
     for (const baris of rows) {
       finalRows.push({
         No: nomorUrut,
         ...baris,
-        Sumber: url.href,
+        Sumber: resolvedSourceUrl,
       });
       nomorUrut += 1;
     }

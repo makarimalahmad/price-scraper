@@ -917,6 +917,144 @@ async function testAsync(name, fn) {
   );
 
   // =============================================================================
+  // 11. REGEX ROBUX R$, INTERNAL GAME-LINK DISCOVERY & SIBLING CLUSTERING SCORING
+  // =============================================================================
+  test("Parser Roblox R$: mencocokkan '100 R$', '1.000 R$', 'R$ 400', '100 R$ (Transfer)' dan menolak '100 R$X'", () => {
+    const { parseProduct, selectCheapestProducts } = require("../lib/matcher/product-matcher");
+
+    const r1 = parseProduct("100 R$", "roblox");
+    assert.strictEqual(r1.key, "100 Robux");
+    assert.strictEqual(r1.category, "robux");
+    assert.strictEqual(r1.quantity, 100);
+
+    const r2 = parseProduct("1.000 R$", "roblox");
+    assert.strictEqual(r2.key, "1000 Robux");
+    assert.strictEqual(r2.quantity, 1000);
+
+    const r3 = parseProduct("R$ 400", "roblox");
+    assert.strictEqual(r3.key, "400 Robux");
+    assert.strictEqual(r3.quantity, 400);
+
+    const r4 = parseProduct("100 R$ (Transfer)", "roblox");
+    assert.strictEqual(r4.key, "100 Robux");
+    assert.strictEqual(r4.quantity, 100);
+
+    const rInvalid = parseProduct("100 R$X", "roblox");
+    assert.strictEqual(rInvalid.category, "other");
+    assert.strictEqual(rInvalid.quantity, null);
+
+    const matched = selectCheapestProducts(
+      [
+        { Produk: "100 R$", Harga: "Rp 14.500" },
+        { Produk: "1.000 R$", Harga: "Rp 145.000" },
+        { Produk: "100 R$X", Harga: "Rp 99.000" },
+      ],
+      "roblox",
+    );
+    assert.strictEqual(matched.size, 2);
+    assert.strictEqual(matched.get("robux|100 Robux")?.price, 14500);
+    assert.strictEqual(matched.get("robux|1000 Robux")?.price, 145000);
+  });
+
+  test("Generic Link Discovery: memilih tautan produk game kanonis dan menolak blog / sub-varian / domain asing", () => {
+    const { scoreInternalGameLink } = require("../lib/extractors/generic-extractor");
+    const homeUrl = "https://contoh-toko.id/id-id";
+
+    const canonicalRoblox = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/roblox",
+      "Roblox",
+      homeUrl,
+      "roblox",
+    );
+    const fishItRoblox = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/roblox-fish-it",
+      "Roblox Fish It",
+      homeUrl,
+      "roblox",
+    );
+    const viaUsernameRoblox = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/roblox-via-username",
+      "Roblox Via Username",
+      homeUrl,
+      "roblox",
+    );
+    const blogRoblox = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/blog/roblox",
+      "Panduan Roblox",
+      homeUrl,
+      "roblox",
+    );
+    const crossDomainRoblox = scoreInternalGameLink(
+      "https://toko-lain.id/id-id/roblox",
+      "Roblox",
+      homeUrl,
+      "roblox",
+    );
+    const samePage = scoreInternalGameLink(homeUrl, "Beranda", homeUrl, "roblox");
+
+    assert.ok(canonicalRoblox > fishItRoblox);
+    assert.ok(canonicalRoblox > viaUsernameRoblox);
+    assert.strictEqual(blogRoblox, 0);
+    assert.strictEqual(crossDomainRoblox, 0);
+    assert.strictEqual(samePage, 0);
+
+    const mlScore = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/mobile-legends",
+      "Mobile Legends",
+      homeUrl,
+      "mobile-legends",
+    );
+    const mlJokiScore = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/joki-mobile-legends",
+      "Joki Mobile Legends",
+      homeUrl,
+      "mobile-legends",
+    );
+    assert.ok(mlScore > 0);
+    assert.strictEqual(mlJokiScore, 0);
+
+    const ffStdScore = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/free-fire",
+      "Free Fire",
+      homeUrl,
+      "free-fire",
+    );
+    const ffMaxScore = scoreInternalGameLink(
+      "https://contoh-toko.id/id-id/free-fire-max",
+      "Free Fire Max",
+      homeUrl,
+      "free-fire",
+    );
+    assert.ok(ffStdScore > ffMaxScore);
+  });
+
+  test("Generic Sibling Clustering: memberi skor lebih tinggi untuk daftar produk daripada daftar metode bayar yang lebih banyak", () => {
+    const { scoreSiblingClusterTexts } = require("../lib/extractors/generic-extractor");
+
+    const productCluster = [
+      "86 Diamonds Rp 20.000",
+      "172 Diamonds Rp 40.000",
+      "257 Diamonds Rp 60.000",
+      "Weekly Diamond Pass Rp 28.000",
+    ];
+    const paymentCluster = [
+      "QRIS Rp 20.500",
+      "DANA Rp 20.500",
+      "GoPay Rp 20.500",
+      "OVO Rp 20.500",
+      "ShopeePay Rp 20.500",
+      "BCA Virtual Account Rp 22.000",
+      "Alfamart Rp 23.000",
+    ];
+
+    const productScore = scoreSiblingClusterTexts(productCluster);
+    const paymentScore = scoreSiblingClusterTexts(paymentCluster);
+    assert.ok(productScore > 0);
+    assert.ok(productScore > paymentScore);
+    assert.strictEqual(paymentScore, -1);
+  });
+
+  // =============================================================================
   // RINGKASAN AKHIR
   // =============================================================================
   console.log("--------------------------------------------------");

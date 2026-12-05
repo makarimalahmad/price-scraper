@@ -288,6 +288,35 @@ test("Filter Artikel: menolak URL portal berita tanpa slash setelah read (/read5
   assert.strictEqual(decision.reason, "editorial_page");
 });
 
+test("Filter Artikel: menolak URL dengan pola tutorial di tengah slug (-cara-top-up-, -tips-aman-) tanpa menolak toko asli", () => {
+  const ffConfig = { id: "free-fire", name: "Free Fire" };
+  const articleDecision = classifyTopUpCompetitorResult(
+    {
+      link: "https://www.infotoday.id/yoanshop-id-ff-cara-top-up-diamond-free-fire-dan-tips-aman-sebelum-transaksi",
+      title: "Yoanshop ID FF: Cara Top Up Diamond Free Fire dan Tips Aman Sebelum Transaksi",
+      snippet: "Simak panduan top up diamond Free Fire yang aman...",
+    },
+    ffConfig,
+  );
+  assert.strictEqual(articleDecision.eligible, false);
+  assert.strictEqual(articleDecision.reason, "editorial_page");
+
+  for (const storeUrl of [
+    "https://aviorstore.id/game/free-fire",
+    "https://gastopup.com/beli/free-fire",
+  ]) {
+    const storeDecision = classifyTopUpCompetitorResult(
+      {
+        link: storeUrl,
+        title: "Top Up Diamond Free Fire Murah",
+        snippet: "Beli diamond free fire termurah dan instan",
+      },
+      ffConfig,
+    );
+    assert.strictEqual(storeDecision.eligible, true);
+  }
+});
+
 test("Filter Locale Dinamis: menolak locale asing (/en-ae/, /ar-sa/) namun meloloskan locale Indonesia (/id-id/, /en-id/)", () => {
   const ffConfig = { id: "free-fire", name: "Free Fire" };
   const uaeResult = classifyTopUpCompetitorResult(

@@ -408,6 +408,41 @@ test("Filter Domain: menolak domain asing regional TLD (.sg)", () => {
   assert.strictEqual(decision.reason, "non_store_domain");
 });
 
+test("Filter Domain: menolak ccTLD luar negeri Asia Selatan (.np, .pk) dan tetap meloloskan toko Indonesia (.id, .com)", () => {
+  const ffConfig = { id: "free-fire", name: "Free Fire" };
+
+  for (const foreignUrl of [
+    "https://www.daraz.com.np/products/free-fire-diamond-top-up",
+    "https://store.example.pk/free-fire",
+  ]) {
+    const decision = classifyTopUpCompetitorResult(
+      {
+        link: foreignUrl,
+        title: "Free Fire Diamond Top Up",
+        snippet: "Top up diamond free fire murah",
+      },
+      ffConfig,
+    );
+    assert.strictEqual(decision.eligible, false);
+    assert.strictEqual(decision.reason, "non_store_domain");
+  }
+
+  for (const validUrl of [
+    "https://pointgo.id/index.php/games/free-fire-kg",
+    "https://www.codashop.com/id-id/free-fire",
+  ]) {
+    const decision = classifyTopUpCompetitorResult(
+      {
+        link: validUrl,
+        title: "Top Up Free Fire Diamond Murah",
+        snippet: "Beli diamond free fire termurah",
+      },
+      ffConfig,
+    );
+    assert.strictEqual(decision.eligible, true);
+  }
+});
+
 test("Filter Domain: menolak rute regional luar negeri (/en-my/)", () => {
   const result = {
     link: "https://joytify.com/en-my/mobile-legends",
